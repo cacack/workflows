@@ -120,7 +120,8 @@ assume this settles it.
 The calling repo needs [the Dependabot App](#the-dependabot-app), with its key in
 the repo's `dependabot` environment. This job's token takes **Contents: write**,
 **Pull requests: write**, and **Workflows: write**. The stub maps the two secrets
-through by name.
+through by name. A public repo also needs
+[the `pull_request_target` policy](#public-repos-the-pull_request_target-policy).
 
 `Workflows: write` is the load-bearing one. Most Dependabot PRs edit
 `.github/workflows/*`, and GitHub refuses to enable auto-merge on such a PR
@@ -350,6 +351,8 @@ environment. This job's token takes the same three permissions as
 `dependabot-automerge.yml`. Workflows: write matters here too: the rebase rewrites
 branches that touch `.github/workflows/*`. An App token is also what makes the
 rebased branch's CI run at all, since a `GITHUB_TOKEN` push triggers nothing.
+A public repo also needs
+[the `pull_request_target` policy](#public-repos-the-pull_request_target-policy).
 
 Strict must be on. With it off, GitHub never reports BEHIND and this workflow
 never acts.
@@ -431,6 +434,39 @@ are done.
 One key serves every repo, so a rotation is: generate the new key, update
 `BOT_PRIVATE_KEY` in every repo's environment, then delete the old key. A rotation
 left half done fails every repo not yet updated, at the token step.
+
+## Public repos: the `pull_request_target` policy
+
+Since 2026-12-02 GitHub blocks `pull_request_target` on public repos unless
+an Actions policy allows it. A blocked stub ends in `startup_failure` before
+any job runs. The reason is shown only as an annotation on the run page, not
+in the API or the logs. Every public caller stopped this way until the policy
+below was added.
+
+Allowing the event is safe here. Neither workflow checks out or runs pull
+request code. They read Dependabot's metadata and call the API as the App, the
+job runs only for `dependabot[bot]`, and the key sits in a main-only
+environment. Add the policy once per public repo. The GitHub Terraform
+provider has no resource for it yet.
+
+```bash
+gh api -X POST repos/OWNER/REPO/actions/policies --input - <<'JSON'
+{
+  "name": "Allow pull_request_target for Dependabot automation",
+  "enforcement": "active",
+  "conditions": {"workflow_path": {
+    "include": [".github/workflows/dependabot-automerge.yml",
+                ".github/workflows/dependabot-rebase.yml"],
+    "exclude": []}},
+  "rules": [{"type": "restrict_action_events",
+             "parameters": {"allowed_events": ["pull_request_target"]}}]
+}
+JSON
+```
+
+It covers only these two stub files and only that event. Private repos don't
+need it. Runs that already failed can't be retried. Closing and reopening the
+pull request starts a new one, as does Dependabot's next update.
 
 ## Versioning
 
