@@ -452,21 +452,29 @@ provider has no resource for it yet.
 ```bash
 gh api -X POST repos/OWNER/REPO/actions/policies --input - <<'JSON'
 {
-  "name": "Allow pull_request_target for Dependabot automation",
+  "name": "Allow Dependabot automation events",
   "enforcement": "active",
   "conditions": {"workflow_path": {
     "include": [".github/workflows/dependabot-automerge.yml",
                 ".github/workflows/dependabot-rebase.yml"],
     "exclude": []}},
   "rules": [{"type": "restrict_action_events",
-             "parameters": {"allowed_events": ["pull_request_target"]}}]
+             "parameters": {"allowed_events": ["pull_request_target",
+                                                "push", "workflow_run"]}}]
 }
 JSON
 ```
 
-It covers only these two stub files and only that event. Private repos don't
-need it. Runs that already failed can't be retried. Closing and reopening the
-pull request starts a new one, as does Dependabot's next update.
+It covers only these two stub files. The rule is an allowlist: it limits the
+matched files to the events listed, not just unblocks the one named. So it must
+name every trigger the stubs use. The rebase stub also runs on `push` and
+`workflow_run`. Leave those out and those runs end in `startup_failure`, with
+"Event 'push' is not allowed to trigger Actions workflows". Then the train never
+moves. An earlier version of this snippet listed only `pull_request_target`.
+Repos that copied it need the policy updated (`PUT` to
+`repos/OWNER/REPO/actions/policies/ID`, same body). Private repos don't need
+it. Runs that already failed can't be retried. Closing and reopening the pull
+request starts a new one, as does Dependabot's next update.
 
 ## Versioning
 
