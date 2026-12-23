@@ -348,8 +348,13 @@ would stall until the next push.
 
 [The Dependabot App](#the-dependabot-app), with its key in the repo's `dependabot`
 environment. This job's token takes the same three permissions as
-`dependabot-automerge.yml`. Workflows: write matters here too: the rebase rewrites
-branches that touch `.github/workflows/*`. An App token is also what makes the
+`dependabot-automerge.yml`, plus **Checks: read** and **Commit statuses: read**
+to see each PR's check state. Public repos serve that without them; in a private
+one the job fails with `Resource not accessible by integration`. Grant the App
+both before pinning a version that asks for them, or the token step fails.
+
+Workflows: write matters here too: the rebase rewrites branches that touch
+`.github/workflows/*`. An App token is also what makes the
 rebased branch's CI run at all, since a `GITHUB_TOKEN` push triggers nothing.
 A public repo also needs
 [the `pull_request_target` policy](#public-repos-the-pull_request_target-policy).
@@ -380,6 +385,8 @@ down the other. It holds:
 | Contents: write | `dependabot-automerge.yml`, `dependabot-rebase.yml` |
 | Pull requests: write | `dependabot-automerge.yml`, `dependabot-rebase.yml` |
 | Workflows: write | `dependabot-automerge.yml`, `dependabot-rebase.yml` |
+| Checks: read | `dependabot-rebase.yml` |
+| Commit statuses: read | `dependabot-rebase.yml` |
 | Dependabot alerts: read | `dependabot-watch.yml` |
 | Metadata: read | GitHub requires it |
 

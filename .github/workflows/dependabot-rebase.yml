@@ -53,7 +53,7 @@ on:
         description: "App ID of the Dependabot GitHub App (README, \"The Dependabot App\")."
         required: true
       BOT_PRIVATE_KEY:
-        description: "Private key of that App. This job mints Contents, Pull requests, and Workflows write."
+        description: "Private key of that App. This job mints Contents, Pull requests, and Workflows write, plus Checks and Commit statuses read."
         required: true
 
 permissions:
@@ -100,6 +100,10 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write
+          # statusCheckRollup reads both. A public repo serves it without
+          # them; a private one answers "Resource not accessible by integration".
+          permission-checks: read
+          permission-statuses: read
 
       - name: Rebase the next Dependabot PR
         env:
